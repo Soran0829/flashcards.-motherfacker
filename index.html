@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>単語帳</title>
+
+<!-- ホーム画面に追加した時にアプリっぽく見せる設定 -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="単語帳">
+<meta name="theme-color" content="#f2f0eb">
+<!-- アイコンを用意したらこの行を有効にして icon.png を置く -->
+<!-- <link rel="apple-touch-icon" href="icon.png"> -->
+
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Hiragino Sans', sans-serif;
+  background: #f2f0eb;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  padding: 2rem 1rem;
+  color: #1a1a1a;
+}
+.app { width: 100%; max-width: 540px; }
+
+/* ヘッダー */
+.header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 1.5rem;
+}
+.app-title { font-size: 16px; font-weight: 600; color: #1a1a1a; }
+.counter { font-size: 13px; color: #888; }
+
+/* 大カテゴリ（教科）タブ */
+.subject-row {
+  display: flex; gap: 6px; flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+.subject-btn {
+  font-size: 13px; font-weight: 500;
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: none;
+  background: #e5e3de; color: #555;
+  cursor: pointer; transition: all 0.15s;
+}
+.subject-btn:hover { background: #d5d3ce; color: #222; }
+.subject-btn.active { background: #1a1a1a; color: #fff; }
+
+/* 小カテゴリ（単元）タブ */
+.unit-row {
+  display: flex; gap: 5px; flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+  min-height: 32px;
+}
+.unit-btn {
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  border: 1px solid #ccc;
+  background: #fff; color: #666;
+  cursor: pointer; transition: all 0.15s;
+}
+.unit-btn:hover { border-color: #888; color: #222; }
+.unit-btn.active { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+
+/* プログレスバー */
+.progress-bar { height: 3px; background: #ddd; border-radius: 2px; margin-bottom: 1.25rem; }
+.progress-fill { height: 100%; background: #1D9E75; border-radius: 2px; transition: width 0.35s ease; }
+
+/* モードボタン */
+.mode-row { display: flex; gap: 6px; margin-bottom: 1.25rem; }
+.mode-btn {
+  flex: 1; padding: 7px 4px; font-size: 12px;
+  border: 1px solid #ccc; border-radius: 8px;
+  background: #fff; color: #555; cursor: pointer;
+  transition: all 0.15s;
+}
+.mode-btn:hover { border-color: #888; }
+.mode-btn.active { background: #1a1a1a; color: #fff; border-color: #1a1a1a; font-weight: 500; }
+
+/* カード */
+.card-wrap { perspective: 900px; margin-bottom: 1rem; min-height: 200px; }
+.card {
+  width: 100%; min-height: 200px; position: relative;
+  transform-style: preserve-3d; transition: transform 0.4s ease;
+  cursor: pointer;
+}
+.card.flipped { transform: rotateY(180deg); }
+.card-face {
+  position: absolute; width: 100%; min-height: 200px;
+  backface-visibility: hidden;
+  border-radius: 16px;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 1.75rem 1.5rem; text-align: center;
+}
+.card-front {
+  background: #fff;
+  border: 1px solid #e4e4e4;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+}
+.card-back {
+  transform: rotateY(180deg);
+  background: #f7f5f0;
+  border: 1px solid #ddd;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+}
+.card-label { font-size: 10px; color: #bbb; margin-bottom: 12px; letter-spacing: 1px; text-transform: uppercase; }
+.card-q { font-size: 18px; font-weight: 500; color: #1a1a1a; line-height: 1.6; }
+.card-a { font-size: 22px; font-weight: 600; color: #0F6E56; line-height: 1.5; }
+.card-unit-hint { font-size: 11px; color: #ccc; margin-top: 12px; }
+
+.tap-hint { font-size: 12px; color: #aaa; text-align: center; margin-bottom: 1rem; }
+
+/* 正解/間違いボタン */
+.btn-row { display: flex; gap: 10px; margin-bottom: 1.25rem; }
+.btn {
+  flex: 1; padding: 13px;
+  border-radius: 10px; font-size: 15px;
+  cursor: pointer; font-weight: 500;
+  transition: all 0.15s;
+  border: none;
+}
+.btn-wrong { background: #fef2f2; color: #b91c1c; }
+.btn-wrong:hover { background: #fee2e2; }
+.btn-right { background: #f0fdf4; color: #166534; }
+.btn-right:hover { background: #dcfce7; }
+
+/* スタッツ */
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 1rem; }
+.stat {
+  background: #fff; border: 1px solid #e8e8e8;
+  border-radius: 10px; padding: 1rem; text-align: center;
+}
+.stat-n { font-size: 26px; font-weight: 500; }
+.stat-l { font-size: 12px; color: #888; margin-top: 3px; }
+
+/* 完了画面 */
+.done-box {
+  background: #fff; border: 1px solid #e0e0e0;
+  border-radius: 16px; padding: 2.5rem 1.5rem;
+  text-align: center; margin-bottom: 1rem;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+}
+.done-title { font-size: 26px; font-weight: 600; margin-bottom: 0.5rem; }
+.done-sub { font-size: 14px; color: #666; margin-bottom: 1.75rem; line-height: 2; }
+.done-btn {
+  display: inline-block; padding: 9px 16px;
+  border-radius: 8px; font-size: 13px;
+  cursor: pointer; margin: 4px;
+  border: 1px solid #ccc;
+  background: #f7f5f0; color: #333;
+  transition: all 0.15s;
+}
+.done-btn:hover { background: #eee; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <span class="app-title">📚 単語帳</span>
+    <span class="counter" id="counter">0 / 0</span>
+  </div>
+
+  <!-- 大カテゴリ（教科）タブ -->
+  <div class="subject-row" id="subject-row"></div>
+
+  <!-- 小カテゴリ（単元）タブ -->
+  <div class="unit-row" id="unit-row"></div>
+
+  <!-- プログレスバー -->
+  <div class="progress-bar"><div class="progress-fill" id="prog" style="width:0%"></div></div>
+
+  <!-- モードボタン -->
+  <div class="mode-row">
+    <button class="mode-btn active" id="m-all" onclick="setMode('all')">全カード</button>
+    <button class="mode-btn" id="m-wrong" onclick="setMode('wrong')">間違えた問題</button>
+    <button class="mode-btn" id="m-shuffle" onclick="doShuffle()">シャッフル</button>
+  </div>
+
+  <div id="card-area"></div>
+
+  <div class="stats">
+    <div class="stat"><div class="stat-n" id="s-right" style="color:#1D9E75">0</div><div class="stat-l">正解</div></div>
+    <div class="stat"><div class="stat-n" id="s-wrong" style="color:#dc2626">0</div><div class="stat-l">間違い</div></div>
+  </div>
+</div>
+
+<!-- カードデータは cards.js に分離。中身だけ更新すればOK -->
+<script src="cards.js"></script>
+<script>
+// =====================================================================
+//  教科 → 単元の2階層を自動生成（cards.js の ALL_CARDS から構築）
+// =====================================================================
+const SUBJECTS = [...new Set(ALL_CARDS.map(c => c.subject))];
+const UNITS_BY_SUBJECT = {};
+SUBJECTS.forEach(s => {
+  UNITS_BY_SUBJECT[s] = [...new Set(ALL_CARDS.filter(c => c.subject === s).map(c => c.unit))];
+});
+
+const FLIP_MS = 400;
+let currentSubject = 'all';
+let currentUnit = 'all';
+let currentMode = 'all';
+let shuffled = false;
+let deck = [], idx = 0, rights = 0, wrongs = 0;
+let wrongSet = new Set();
+let flipped = false, animating = false;
+
+// ── タブ構築 ──────────────────────────────────────
+function buildSubjectTabs() {
+  const row = document.getElementById('subject-row');
+  row.innerHTML =
+    `<button class="subject-btn active" id="sb-all" onclick="selectSubject('all')">すべて</button>` +
+    SUBJECTS.map(s => `<button class="subject-btn" id="sb-${s}" onclick="selectSubject('${s}')">${s}</button>`).join('');
+}
+
+function buildUnitTabs() {
+  const row = document.getElementById('unit-row');
+  if (currentSubject === 'all') { row.innerHTML = ''; return; }
+  const units = UNITS_BY_SUBJECT[currentSubject] || [];
+  row.innerHTML =
+    `<button class="unit-btn active" id="ut-all" onclick="selectUnit('all')">全単元</button>` +
+    units.map(u => `<button class="unit-btn" id="ut-${encodeId(u)}" onclick="selectUnit('${u}')">${u}</button>`).join('');
+}
+
+function encodeId(str) { return str.replace(/[^a-zA-Z0-9]/g, '_'); }
+
+function selectSubject(s) {
+  currentSubject = s; currentUnit = 'all';
+  document.querySelectorAll('.subject-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('sb-' + (s === 'all' ? 'all' : s))?.classList.add('active');
+  buildUnitTabs();
+  wrongSet.clear(); resetDeck();
+}
+
+function selectUnit(u) {
+  currentUnit = u;
+  document.querySelectorAll('.unit-btn').forEach(b => b.classList.remove('active'));
+  const id = u === 'all' ? 'ut-all' : 'ut-' + encodeId(u);
+  document.getElementById(id)?.classList.add('active');
+  wrongSet.clear(); resetDeck();
+}
+
+// ── デッキ管理 ────────────────────────────────────
+function getBase() {
+  let base = [...ALL_CARDS];
+  if (currentSubject !== 'all') base = base.filter(c => c.subject === currentSubject);
+  if (currentUnit !== 'all')    base = base.filter(c => c.unit === currentUnit);
+  if (currentMode === 'wrong') {
+    const wrong = ALL_CARDS.filter((_, i) => wrongSet.has(i));
+    let filtered = wrong;
+    if (currentSubject !== 'all') filtered = filtered.filter(c => c.subject === currentSubject);
+    if (currentUnit !== 'all')    filtered = filtered.filter(c => c.unit === currentUnit);
+    base = filtered.length > 0 ? filtered : base;
+  }
+  return base;
+}
+
+function resetDeck() {
+  deck = getBase();
+  if (shuffled) deck.sort(() => Math.random() - 0.5);
+  idx = 0; rights = 0; wrongs = 0; flipped = false; animating = false;
+  document.getElementById('s-right').textContent = '0';
+  document.getElementById('s-wrong').textContent = '0';
+  restoreCard(); render();
+}
+
+function restoreCard() {
+  document.getElementById('card-area').innerHTML = `
+    <div class="card-wrap">
+      <div class="card" id="card" onclick="flip()">
+        <div class="card-face card-front">
+          <div class="card-label">問題</div>
+          <div class="card-q" id="qtext"></div>
+          <div class="card-unit-hint" id="uhint"></div>
+        </div>
+        <div class="card-face card-back">
+          <div class="card-label">答え</div>
+          <div class="card-a" id="atext"></div>
+        </div>
+      </div>
+    </div>
+    <div class="tap-hint" id="tap-hint">カードをタップして答えを見る</div>
+    <div class="btn-row" id="btn-row" style="display:none">
+      <button class="btn btn-wrong" onclick="mark(false)">✗ 間違い</button>
+      <button class="btn btn-right" onclick="mark(true)">✓ 正解</button>
+    </div>`;
+}
+
+// ── モード ────────────────────────────────────────
+function setMode(m) {
+  currentMode = m; shuffled = false;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('m-' + m).classList.add('active');
+  resetDeck();
+}
+
+function doShuffle() {
+  shuffled = true; currentMode = 'all';
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('m-shuffle').classList.add('active');
+  deck = getBase(); deck.sort(() => Math.random() - 0.5);
+  idx = 0; rights = 0; wrongs = 0; flipped = false; animating = false;
+  document.getElementById('s-right').textContent = '0';
+  document.getElementById('s-wrong').textContent = '0';
+  restoreCard(); render();
+}
+
+// ── カード操作 ────────────────────────────────────
+function flip() {
+  if (animating) return;
+  flipped = !flipped;
+  document.getElementById('card').classList.toggle('flipped', flipped);
+  document.getElementById('tap-hint').style.display = flipped ? 'none' : 'block';
+  document.getElementById('btn-row').style.display = flipped ? 'flex' : 'none';
+}
+
+function mark(correct) {
+  if (animating) return;
+  animating = true;
+  const gi = ALL_CARDS.indexOf(deck[idx]);
+  if (correct) { rights++; document.getElementById('s-right').textContent = rights; }
+  else { wrongs++; wrongSet.add(gi); document.getElementById('s-wrong').textContent = wrongs; }
+  document.getElementById('card').classList.remove('flipped');
+  setTimeout(() => {
+    idx++; flipped = false; animating = false;
+    document.getElementById('tap-hint').style.display = 'block';
+    document.getElementById('btn-row').style.display = 'none';
+    render();
+  }, FLIP_MS);
+}
+
+// ── 描画 ──────────────────────────────────────────
+function render() {
+  if (idx >= deck.length) {
+    const pct = deck.length > 0 ? Math.round(rights / deck.length * 100) : 0;
+    document.getElementById('card-area').innerHTML = `
+      <div class="done-box">
+        <div class="done-title">完了！ ${pct}%</div>
+        <div class="done-sub">正解 ${rights} / ${deck.length} 問<br>間違い ${wrongs} 問</div>
+        <button class="done-btn" onclick="resetDeck()">もう一度</button>
+        <button class="done-btn" onclick="doShuffle()">シャッフルして再挑戦</button>
+        ${wrongs > 0 ? '<button class="done-btn" onclick="startWrong()">間違えた問題だけ</button>' : ''}
+      </div>`;
+    document.getElementById('counter').textContent = deck.length + ' / ' + deck.length;
+    document.getElementById('prog').style.width = '100%';
+    return;
+  }
+  const c = deck[idx];
+  document.getElementById('qtext').textContent = c.q;
+  document.getElementById('atext').textContent = c.a;
+  document.getElementById('uhint').textContent = c.subject + ' › ' + c.unit;
+  document.getElementById('counter').textContent = (idx + 1) + ' / ' + deck.length;
+  document.getElementById('prog').style.width = Math.round(idx / deck.length * 100) + '%';
+}
+
+function startWrong() {
+  currentMode = 'wrong'; shuffled = false;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('m-wrong').classList.add('active');
+  deck = ALL_CARDS.filter((_, i) => wrongSet.has(i));
+  if (currentSubject !== 'all') deck = deck.filter(c => c.subject === currentSubject);
+  if (currentUnit !== 'all')    deck = deck.filter(c => c.unit === currentUnit);
+  idx = 0; rights = 0; wrongs = 0; flipped = false; animating = false;
+  document.getElementById('s-right').textContent = '0';
+  document.getElementById('s-wrong').textContent = '0';
+  restoreCard(); render();
+}
+
+// ── 初期化 ────────────────────────────────────────
+buildSubjectTabs();
+buildUnitTabs();
+resetDeck();
+</script>
+</body>
+</html>
